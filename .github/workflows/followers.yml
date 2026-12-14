@@ -1,0 +1,53 @@
+name: Update follower count
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: followers
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check followers every minute for ~29 min
+        run: |
+          cat > update.js <<'EOF'
+          const fs = require('fs');
+          const { execSync } = require('child_process');
+          const USER = 'berserkfang1rl';
+          const end = Date.now() + 29 * 60 * 1000;
+          let last = null;
+          try { last = JSON.parse(fs.readFileSync('followers.json', 'utf8')).followers; } catch {}
+          (async () => {
+            while (true) {
+              try {
+                const r = await fetch('https://countik.com/api/exist/' + USER, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' } });
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                const n = (await r.json()).followerCount;
+                if (typeof n !== 'number') throw new Error('no followerCount');
+                console.log(new Date().toISOString(), 'followers =', n);
+                if (n !== last) {
+                  fs.writeFileSync('followers.json', JSON.stringify({ followers: n, updated: new Date().toISOString() }) + '\n');
+                  execSync('git config user.name "follower-bot" && git config user.email "follower-bot@users.noreply.github.com"');
+                  execSync('git add followers.json && git commit -m "followers: ' + n + '" && git pull --rebase --quiet && git push --quiet');
+                  last = n;
+                }
+              } catch (e) { console.log('could not get count:', e.message); }
+              if (Date.now() + 60000 > end) break;
+              await new Promise(r => setTimeout(r, 60000));
+            }
+          })();
+          EOF
+          node update.js
