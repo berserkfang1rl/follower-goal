@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Now Playing</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Pixelify+Sans:wght@500;600&display=swap" rel="stylesheet">
 <style>
   /*
     Spotify "now playing" overlay (same style as the follower goal).
@@ -16,48 +16,64 @@
     --blossom-light:#fbe3ea; --blossom:#f0b9c8; --blossom-deep:#dc8fa5;
     --shadow:rgba(40,25,35,.75);
   }
-  html,body{margin:0;padding:0;background:transparent;overflow:hidden;font-family:'Fredoka','Nunito',system-ui,sans-serif;color:#fff}
+  html,body{margin:0;padding:0;height:100%;background:transparent;overflow:hidden;font-family:'Fredoka','Nunito',system-ui,sans-serif;color:#fff}
   body.preview{background:linear-gradient(180deg,#e9e7e6,#d6d1d1 60%,#bfb7b9);min-height:100vh}
 
-  /* ================= overlay ================= */
-  .wrap{transform-origin:top left;padding:8px}
+  /* ================= overlay (pastel goth) ================= */
+  .wrap{transform-origin:top left;padding:14px 62px 18px}
   .np{
     position:relative;width:390px;height:92px;box-sizing:border-box;
     display:flex;align-items:center;gap:12px;padding:10px 16px 10px 10px;
     border-radius:20px;
     background:rgba(60,45,52,.35);backdrop-filter:blur(4px);
-    box-shadow:0 0 0 1.5px rgba(255,255,255,.7),0 3px 10px rgba(40,25,35,.35);
+    box-shadow:0 0 0 1.5px rgba(255,255,255,.75),0 3px 10px rgba(40,25,35,.35),inset 0 2px 4px rgba(30,20,25,.25);
     opacity:0;transform:translateY(8px);transition:opacity .6s,transform .6s;
   }
   .np.show{opacity:1;transform:none}
   .art{
-    position:relative;flex:none;width:72px;height:72px;border-radius:14px;overflow:hidden;
+    position:relative;flex:none;width:72px;height:72px;border-radius:12px;overflow:hidden;
     background:linear-gradient(135deg,var(--blossom-light),var(--blossom-deep));
     box-shadow:0 0 0 1.5px rgba(255,255,255,.8),0 2px 6px rgba(40,25,35,.45);
   }
   .art img{width:100%;height:100%;object-fit:cover;display:block;transition:opacity .4s}
   .flower{
-    position:absolute;left:58px;top:-6px;width:30px;height:30px;z-index:2;
+    position:absolute;left:58px;top:-6px;width:30px;height:30px;z-index:3;
     filter:drop-shadow(0 1px 2px rgba(40,25,35,.6)) drop-shadow(0 0 6px rgba(250,215,225,.8));
   }
   .flower svg{width:100%;height:100%;animation:spin 12s linear infinite}
   .info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
   .label{
-    display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;letter-spacing:1.2px;
-    text-transform:uppercase;color:var(--blossom-light);text-shadow:0 1px 2px var(--shadow);
+    display:flex;align-items:center;gap:6px;font-family:'Pixelify Sans','Fredoka',monospace;
+    font-size:12px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;
+    color:var(--blossom-light);text-shadow:0 1px 2px var(--shadow);
   }
   .eq{display:inline-flex;align-items:flex-end;gap:2px;height:10px}
-  .eq i{width:2.5px;background:var(--blossom-light);border-radius:2px;box-shadow:0 1px 1px var(--shadow);animation:eq .9s ease-in-out infinite}
+  .eq i{width:3px;background:var(--blossom-light);box-shadow:0 1px 1px var(--shadow);animation:eq .9s steps(4) infinite}
   .eq i:nth-child(2){animation-delay:-.3s}.eq i:nth-child(3){animation-delay:-.6s}
   .np.paused .eq i{animation-play-state:paused}
   .clip{overflow:hidden;white-space:nowrap;mask-image:linear-gradient(90deg,#000 90%,transparent)}
   .clip span{display:inline-block;padding-right:40px}
   .clip.scroll span{animation:marquee var(--mdur) linear infinite}
-  .title{font-size:19px;font-weight:600;line-height:1.2;text-shadow:0 1px 2px var(--shadow),0 0 6px rgba(40,25,35,.45)}
+  .title{font-size:19px;font-weight:600;line-height:1.2;color:#fff;text-shadow:0 1px 2px var(--shadow),0 0 6px rgba(40,25,35,.45)}
   .artist{font-size:13.5px;font-weight:500;opacity:.92;text-shadow:0 1px 2px var(--shadow)}
-  .bar{display:flex;align-items:center;gap:7px;margin-top:4px;font-size:10.5px;font-weight:600;text-shadow:0 1px 2px var(--shadow)}
-  .track{flex:1;height:7px;border-radius:999px;background:rgba(40,25,35,.4);box-shadow:inset 0 1px 2px rgba(30,20,25,.4),0 0 0 1px rgba(255,255,255,.45);overflow:hidden}
-  .fill{height:100%;width:0;border-radius:999px;background:linear-gradient(180deg,var(--blossom-light),var(--blossom) 55%,var(--blossom-deep));transition:width 1s linear}
+  .bar{display:flex;align-items:center;gap:7px;margin-top:4px;font-family:'Pixelify Sans','Fredoka',monospace;font-size:11.5px;font-weight:500;text-shadow:0 1px 2px var(--shadow)}
+  .track{flex:1;height:7px;border-radius:999px;background:rgba(40,25,35,.4);box-shadow:inset 0 1px 2px rgba(30,20,25,.4),0 0 0 1px rgba(255,255,255,.55);overflow:hidden}
+  .fill{height:100%;width:0;border-radius:999px;background:linear-gradient(180deg,var(--blossom-light),var(--blossom) 55%,var(--blossom-deep));box-shadow:0 0 6px rgba(240,185,200,.6);transition:width 1s linear}
+
+  /* pixel wings */
+  .wing{position:absolute;top:50%;width:60px;height:66px;z-index:2;image-rendering:pixelated;
+    filter:drop-shadow(0 1px 2px rgba(40,25,35,.55)) drop-shadow(0 0 5px rgba(250,215,225,.7));animation:flapL 2.6s ease-in-out infinite}
+  .wing svg{width:100%;height:100%;display:block}
+  .wing.l{left:-52px;margin-top:-50px;transform-origin:85% 75%}
+  .wing.r{right:-52px;margin-top:-50px;transform-origin:15% 70%;animation-name:flapR}
+  /* pixel hearts + sparkles */
+  .px{position:absolute;pointer-events:none;z-index:4;image-rendering:pixelated;filter:drop-shadow(0 1px 1px rgba(40,25,35,.5)) drop-shadow(0 0 3px rgba(250,215,225,.8))}
+  .px.heart{animation:floatUp var(--dur) ease-out forwards}
+  .px.spark{animation:blink 1.6s steps(4) forwards}
+  @keyframes flapL{0%,100%{transform:rotate(0)}50%{transform:rotate(-7deg)}}
+  @keyframes flapR{0%,100%{transform:rotate(0)}50%{transform:rotate(7deg)}}
+  @keyframes floatUp{0%{opacity:0;transform:translateY(0)}15%{opacity:1}100%{opacity:0;transform:translateY(-34px)}}
+  @keyframes blink{0%,100%{opacity:0}50%{opacity:1}}
   .petal{
     position:absolute;width:7px;height:5px;border-radius:70% 0 70% 0;pointer-events:none;
     background:linear-gradient(135deg,#fde8ee,#eeb2c3);box-shadow:0 1px 2px rgba(40,25,35,.35);
@@ -65,7 +81,7 @@
   }
 
   @keyframes spin{to{transform:rotate(360deg)}}
-  @keyframes eq{0%,100%{height:3px}50%{height:10px}}
+  @keyframes eq{0%,100%{height:2px}50%{height:10px}}
   @keyframes marquee{0%,15%{transform:translateX(0)}85%,100%{transform:translateX(var(--mdist))}}
   @keyframes fall{0%{opacity:0;transform:translate(0,0) rotate(0)}10%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--rot))}}
 
@@ -92,6 +108,8 @@
 <!-- ============ overlay ============ -->
 <div class="wrap" id="wrap" hidden>
   <div class="np" id="np">
+    <div class="wing l" id="wingL"></div>
+    <div class="wing r" id="wingR"></div>
     <div class="art"><img id="art" alt=""></div>
     <div class="flower">
       <svg viewBox="-25 -25 50 50">
@@ -129,8 +147,67 @@ if (params.has('preview')) document.body.classList.add('preview');
 /* ===================================================== */
 /* ===================== OVERLAY ======================= */
 /* ===================================================== */
+/* ---------- pixel art ---------- */
+const PX_COLORS = { o:'#d27f97', p:'#f4c3d0', l:'#fbe3ea', w:'#ffffff', s:'#e8a5b8', d:'#d27f97' };
+function pixelSVG(rows, cell, mirror){
+  const h = rows.length, w = rows[0].length;
+  let r = '';
+  rows.forEach((row, y) => [...row].forEach((c, x) => {
+    if (PX_COLORS[c]) r += `<rect x="${(mirror ? w - 1 - x : x) * cell}" y="${y * cell}" width="${cell}" height="${cell}" fill="${PX_COLORS[c]}"/>`;
+  }));
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w * cell} ${h * cell}" shape-rendering="crispEdges">${r}</svg>`;
+}
+const WING = [
+  "..oooo..............",
+  ".owwwwoo............",
+  "owwwwwwwo...........",
+  "owwwwwwwwo..........",
+  "owwwwwwwwwo.........",
+  "olwwwwwwwwwo........",
+  ".olwwwwwwwwwo.......",
+  ".ollwwwwwwwwwo......",
+  "..ollwwwwwwwwwo.....",
+  "..olllwwwwwwwwwo....",
+  "...olllllwwwwwwwo...",
+  "..oooollllllllllpo..",
+  ".owwwwoolllllllllpo.",
+  "owwwwwwwolllldddlpo.",
+  "olwwwwwwwolldllldpo.",
+  ".olllllllllldldldpo.",
+  "..ooooollllldlddlpo.",
+  ".owwwwwwolllldlllppo",
+  "olwwwwwwwwppppppppo.",
+  ".ollllllppppppppsso.",
+  "..oossssppppppssoo..",
+  "....oooooooooooo...."
+];
+const HEART = [".oo.oo.","owpoppo","opppppo",".opppo.","..opo..","...o..."];
+const SPARK = ["..p..","..p..","ppwpp","..p..","..p.."];
+
 function startOverlay(getNowPlaying){
   $('wrap').hidden = false;
+  $('wingL').innerHTML = pixelSVG(WING, 3, false);
+  $('wingR').innerHTML = pixelSVG(WING, 3, true);
+  // little pixel hearts floating up + sparkles around the card
+  setInterval(() => {
+    const np = $('np'); if (!np.classList.contains('show')) return;
+    const h = document.createElement('div'); h.className = 'px heart';
+    h.innerHTML = pixelSVG(HEART, 2); h.style.width = '14px';
+    const side = Math.random() < .5;
+    h.style.left = (side ? -50 + Math.random()*40 : 400 + Math.random()*40) + 'px';
+    h.style.top = (40 + Math.random()*40) + 'px';
+    h.style.setProperty('--dur', (2.2 + Math.random()) + 's');
+    np.appendChild(h); h.addEventListener('animationend', () => h.remove());
+  }, 1400);
+  setInterval(() => {
+    const np = $('np'); if (!np.classList.contains('show')) return;
+    const s = document.createElement('div'); s.className = 'px spark';
+    s.innerHTML = pixelSVG(SPARK, 2); s.style.width = '10px';
+    const spots = [[-60,-10],[-20,-14],[395,-12],[440,0],[-62,78],[450,76],[120,-14],[300,92]];
+    const [x, y] = spots[Math.floor(Math.random()*spots.length)];
+    s.style.left = (x + Math.random()*12) + 'px'; s.style.top = (y + Math.random()*8) + 'px';
+    np.appendChild(s); s.addEventListener('animationend', () => s.remove());
+  }, 650);
   const scale = parseFloat(params.get('scale') || '1') || 1;
   $('wrap').style.transform = `scale(${scale})`;
 
@@ -312,7 +389,7 @@ async function finishSetup(){
     const link = REDIRECT + '?' + new URLSearchParams({ cid: saved.cid, cs: saved.cs, rt: d.refresh_token });
     history.replaceState(null, '', REDIRECT);
     box.innerHTML = `
-      <p>✅ Connected! Paste this link into TikTok LIVE Studio as a <b>Link</b> source (size <b>420 × 110</b>):</p>
+      <p>✅ Connected! Paste this link into TikTok LIVE Studio as a <b>Link</b> source (size <b>520 × 130</b>):</p>
       <span class="copybox" id="link">${link}</span>
       <button id="copy">Copy link</button>
       <p class="muted">Keep this link private, it's your login for the overlay. Play a song on Spotify and open the link in a new tab to test it.</p>`;
