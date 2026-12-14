@@ -27,24 +27,42 @@ jobs:
           const fs = require('fs');
           const { execSync } = require('child_process');
           const USER = 'berserkfang1rl';
+          const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
           const end = Date.now() + 29 * 60 * 1000;
           let last = null;
           try { last = JSON.parse(fs.readFileSync('followers.json', 'utf8')).followers; } catch {}
+
+          async function fromTikTokEmbed() {
+            const r = await fetch('https://www.tiktok.com/embed/@' + USER, { headers: { 'User-Agent': UA } });
+            if (!r.ok) throw new Error('tiktok HTTP ' + r.status);
+            const m = (await r.text()).match(/"followerCount":\s*(\d+)/);
+            if (!m) throw new Error('tiktok: no followerCount');
+            return Number(m[1]);
+          }
+          async function fromCountik() {
+            const r = await fetch('https://countik.com/api/exist/' + USER, { headers: { 'User-Agent': UA } });
+            if (!r.ok) throw new Error('countik HTTP ' + r.status);
+            const n = (await r.json()).followerCount;
+            if (typeof n !== 'number') throw new Error('countik: no followerCount');
+            return n;
+          }
+
           (async () => {
             while (true) {
-              try {
-                const r = await fetch('https://countik.com/api/exist/' + USER, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' } });
-                if (!r.ok) throw new Error('HTTP ' + r.status);
-                const n = (await r.json()).followerCount;
-                if (typeof n !== 'number') throw new Error('no followerCount');
-                console.log(new Date().toISOString(), 'followers =', n);
-                if (n !== last) {
+              let n = null, errs = [];
+              for (const [name, src] of [['tiktok', fromTikTokEmbed], ['countik', fromCountik]]) {
+                try { n = await src(); console.log(new Date().toISOString(), 'followers =', n, '(from ' + name + ')'); break; }
+                catch (e) { errs.push(e.message); }
+              }
+              if (n === null) console.log('could not get count:', errs.join(' | '));
+              else if (n !== last) {
+                try {
                   fs.writeFileSync('followers.json', JSON.stringify({ followers: n, updated: new Date().toISOString() }) + '\n');
                   execSync('git config user.name "follower-bot" && git config user.email "follower-bot@users.noreply.github.com"');
                   execSync('git add followers.json && git commit -m "followers: ' + n + '" && git pull --rebase --quiet && git push --quiet');
                   last = n;
-                }
-              } catch (e) { console.log('could not get count:', e.message); }
+                } catch (e) { console.log('could not save:', e.message); }
+              }
               if (Date.now() + 60000 > end) break;
               await new Promise(r => setTimeout(r, 60000));
             }
