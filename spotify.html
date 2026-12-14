@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Now Playing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  /*
+    Spotify "now playing" overlay (same style as the follower goal).
+    Open this page normally to set it up. It gives you the link for TikTok LIVE Studio.
+    Extra URL options for the overlay link:  &scale=1.5   &preview (grey test background)
+    Demo (no Spotify needed): spotify.html?demo&preview
+  */
+  :root{
+    --blossom-light:#fbe3ea; --blossom:#f0b9c8; --blossom-deep:#dc8fa5;
+    --shadow:rgba(40,25,35,.75);
+  }
+  html,body{margin:0;padding:0;background:transparent;overflow:hidden;font-family:'Fredoka','Nunito',system-ui,sans-serif;color:#fff}
+  body.preview{background:linear-gradient(180deg,#e9e7e6,#d6d1d1 60%,#bfb7b9);min-height:100vh}
+
+  /* ================= overlay ================= */
+  .wrap{transform-origin:top left;padding:8px}
+  .np{
+    position:relative;width:390px;height:92px;box-sizing:border-box;
+    display:flex;align-items:center;gap:12px;padding:10px 16px 10px 10px;
+    border-radius:20px;
+    background:rgba(60,45,52,.35);backdrop-filter:blur(4px);
+    box-shadow:0 0 0 1.5px rgba(255,255,255,.7),0 3px 10px rgba(40,25,35,.35);
+    opacity:0;transform:translateY(8px);transition:opacity .6s,transform .6s;
+  }
+  .np.show{opacity:1;transform:none}
+  .art{
+    position:relative;flex:none;width:72px;height:72px;border-radius:14px;overflow:hidden;
+    background:linear-gradient(135deg,var(--blossom-light),var(--blossom-deep));
+    box-shadow:0 0 0 1.5px rgba(255,255,255,.8),0 2px 6px rgba(40,25,35,.45);
+  }
+  .art img{width:100%;height:100%;object-fit:cover;display:block;transition:opacity .4s}
+  .flower{
+    position:absolute;left:58px;top:-6px;width:30px;height:30px;z-index:2;
+    filter:drop-shadow(0 1px 2px rgba(40,25,35,.6)) drop-shadow(0 0 6px rgba(250,215,225,.8));
+  }
+  .flower svg{width:100%;height:100%;animation:spin 12s linear infinite}
+  .info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .label{
+    display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;letter-spacing:1.2px;
+    text-transform:uppercase;color:var(--blossom-light);text-shadow:0 1px 2px var(--shadow);
+  }
+  .eq{display:inline-flex;align-items:flex-end;gap:2px;height:10px}
+  .eq i{width:2.5px;background:var(--blossom-light);border-radius:2px;box-shadow:0 1px 1px var(--shadow);animation:eq .9s ease-in-out infinite}
+  .eq i:nth-child(2){animation-delay:-.3s}.eq i:nth-child(3){animation-delay:-.6s}
+  .np.paused .eq i{animation-play-state:paused}
+  .clip{overflow:hidden;white-space:nowrap;mask-image:linear-gradient(90deg,#000 90%,transparent)}
+  .clip span{display:inline-block;padding-right:40px}
+  .clip.scroll span{animation:marquee var(--mdur) linear infinite}
+  .title{font-size:19px;font-weight:600;line-height:1.2;text-shadow:0 1px 2px var(--shadow),0 0 6px rgba(40,25,35,.45)}
+  .artist{font-size:13.5px;font-weight:500;opacity:.92;text-shadow:0 1px 2px var(--shadow)}
+  .bar{display:flex;align-items:center;gap:7px;margin-top:4px;font-size:10.5px;font-weight:600;text-shadow:0 1px 2px var(--shadow)}
+  .track{flex:1;height:7px;border-radius:999px;background:rgba(40,25,35,.4);box-shadow:inset 0 1px 2px rgba(30,20,25,.4),0 0 0 1px rgba(255,255,255,.45);overflow:hidden}
+  .fill{height:100%;width:0;border-radius:999px;background:linear-gradient(180deg,var(--blossom-light),var(--blossom) 55%,var(--blossom-deep));transition:width 1s linear}
+  .petal{
+    position:absolute;width:7px;height:5px;border-radius:70% 0 70% 0;pointer-events:none;
+    background:linear-gradient(135deg,#fde8ee,#eeb2c3);box-shadow:0 1px 2px rgba(40,25,35,.35);
+    animation:fall var(--dur) linear forwards;
+  }
+
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes eq{0%,100%{height:3px}50%{height:10px}}
+  @keyframes marquee{0%,15%{transform:translateX(0)}85%,100%{transform:translateX(var(--mdist))}}
+  @keyframes fall{0%{opacity:0;transform:translate(0,0) rotate(0)}10%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--rot))}}
+
+  /* ================= setup page ================= */
+  .setup{display:none;max-width:560px;margin:30px auto;padding:24px 26px;border-radius:20px;
+    background:#2a2027;box-shadow:0 0 0 1.5px rgba(255,255,255,.25),0 10px 30px rgba(0,0,0,.35);font-size:15px;line-height:1.5}
+  body.setup-mode{background:linear-gradient(180deg,#3a2e35,#1e171b);min-height:100vh;overflow:auto}
+  body.setup-mode .setup{display:block}
+  .setup h1{margin:0 0 6px;font-size:24px;color:var(--blossom-light)}
+  .setup ol{padding-left:20px}
+  .setup li{margin:8px 0}
+  .setup code,.copybox{background:rgba(255,255,255,.1);border-radius:8px;padding:2px 7px;word-break:break-all}
+  .setup input{width:100%;box-sizing:border-box;font:inherit;padding:9px 12px;border-radius:10px;border:0;margin:4px 0 10px;background:#fff;color:#2a2027}
+  .setup button{font:inherit;font-weight:600;border:0;border-radius:12px;padding:10px 18px;cursor:pointer;color:#3a1f2b;
+    background:linear-gradient(180deg,var(--blossom-light),var(--blossom))}
+  .setup a{color:var(--blossom)}
+  .copybox{display:block;padding:10px;margin:8px 0;font-size:13px;user-select:all}
+  .err{color:#ffb3b3}
+  .muted{opacity:.7;font-size:13px}
+</style>
+</head>
+<body>
+
+<!-- ============ overlay ============ -->
+<div class="wrap" id="wrap" hidden>
+  <div class="np" id="np">
+    <div class="art"><img id="art" alt=""></div>
+    <div class="flower">
+      <svg viewBox="-25 -25 50 50">
+        <defs><radialGradient id="pg" cx="0" cy="-6" r="20" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#e58fa8"/><stop offset=".55" stop-color="#f4c3d0"/><stop offset="1" stop-color="#fdeef2"/></radialGradient></defs>
+        <g id="pt"><path d="M0 -1 C-10 -6 -11 -17 -5 -22 L0 -18.5 L5 -22 C11 -17 10 -6 0 -1Z" fill="url(#pg)" stroke="#d27f97" stroke-width=".8"/></g>
+        <use href="#pt" transform="rotate(72)"/><use href="#pt" transform="rotate(144)"/><use href="#pt" transform="rotate(216)"/><use href="#pt" transform="rotate(288)"/>
+        <circle r="4.5" fill="#c9627f"/>
+        <g fill="#ffe36e"><circle cx="0" cy="-6.5" r="1.2"/><circle cx="6.2" cy="-2" r="1.2"/><circle cx="3.8" cy="5.3" r="1.2"/><circle cx="-3.8" cy="5.3" r="1.2"/><circle cx="-6.2" cy="-2" r="1.2"/></g>
+      </svg>
+    </div>
+    <div class="info">
+      <div class="label"><span class="eq"><i></i><i></i><i></i></span><span id="state">Now playing</span></div>
+      <div class="clip title" id="titleClip"><span id="title"></span></div>
+      <div class="clip artist" id="artistClip"><span id="artist"></span></div>
+      <div class="bar"><span id="pos">0:00</span><div class="track"><div class="fill" id="fill"></div></div><span id="dur">0:00</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ setup page ============ -->
+<div class="setup" id="setup">
+  <h1>✦ Spotify overlay setup</h1>
+  <div id="setupBody"></div>
+</div>
+
+<script>
+const params = new URLSearchParams(location.search);
+const $ = id => document.getElementById(id);
+const REDIRECT = location.origin + location.pathname.replace(/\/spotify$/, '/spotify.html');
+const SCOPES = 'user-read-currently-playing user-read-playback-state';
+
+if (params.has('preview')) document.body.classList.add('preview');
+
+/* ===================================================== */
+/* ===================== OVERLAY ======================= */
+/* ===================================================== */
+function startOverlay(getNowPlaying){
+  $('wrap').hidden = false;
+  const scale = parseFloat(params.get('scale') || '1') || 1;
+  $('wrap').style.transform = `scale(${scale})`;
+
+  let song = null;          // {id,title,artist,art,progress,duration,playing,at}
+  let hideTimer = null;
+
+  const fmt = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+  function marquee(clipId){
+    const clip = $(clipId), span = clip.firstElementChild;
+    clip.classList.remove('scroll');
+    requestAnimationFrame(() => {
+      const extra = span.scrollWidth - clip.clientWidth;
+      if (extra > 4) {
+        clip.style.setProperty('--mdist', -(span.scrollWidth - clip.clientWidth + 10) + 'px');
+        clip.style.setProperty('--mdur', Math.max(6, extra / 18 + 5) + 's');
+        clip.classList.add('scroll');
+      }
+    });
+  }
+
+  function petalBurst(n){
+    const np = $('np');
+    for (let i = 0; i < n; i++) setTimeout(() => {
+      const p = document.createElement('div'); p.className = 'petal';
+      p.style.left = (70 + Math.random()*14) + 'px'; p.style.top = (2 + Math.random()*8) + 'px';
+      p.style.setProperty('--dx', (Math.random()*40 - 10) + 'px');
+      p.style.setProperty('--dy', (40 + Math.random()*40) + 'px');
+      p.style.setProperty('--rot', (Math.random()*540 - 270) + 'deg');
+      p.style.setProperty('--dur', (1.8 + Math.random()*1.2) + 's');
+      np.appendChild(p); p.addEventListener('animationend', () => p.remove());
+    }, i * 60);
+  }
+
+  function show(s){
+    const np = $('np');
+    if (!s) {                                  // nothing playing -> fade out after a moment
+      if (!hideTimer) hideTimer = setTimeout(() => np.classList.remove('show'), 4000);
+      song = null; return;
+    }
+    clearTimeout(hideTimer); hideTimer = null;
+    const changed = !song || song.id !== s.id;
+    song = { ...s, at: performance.now() };
+    if (changed) {
+      $('title').textContent = s.title;
+      $('artist').textContent = s.artist;
+      if (s.art) $('art').src = s.art; else $('art').removeAttribute('src');
+      $('dur').textContent = fmt(s.duration);
+      document.fonts.ready.then(() => { marquee('titleClip'); marquee('artistClip'); });
+      petalBurst(8);
+    }
+    np.classList.toggle('paused', !s.playing);
+    $('state').textContent = s.playing ? 'Now playing' : 'Paused';
+    np.classList.add('show');
+  }
+
+  // smooth progress between checks
+  setInterval(() => {
+    if (!song) return;
+    const pos = Math.min(song.duration, song.progress + (song.playing ? performance.now() - song.at : 0));
+    $('pos').textContent = fmt(pos);
+    $('fill').style.width = (song.duration ? pos / song.duration * 100 : 0) + '%';
+  }, 500);
+
+  async function poll(){
+    try { show(await getNowPlaying()); }
+    catch (e) { console.warn('now playing error:', e.message); }
+  }
+  poll(); setInterval(poll, 5000);
+}
+
+/* ---------- Spotify API ---------- */
+function spotifySource(cid, secret, refreshToken){
+  let token = null, expires = 0;
+  const storeKey = 'sp_rt_' + cid;
+  let rt = localStorage.getItem(storeKey) || refreshToken;
+
+  async function refresh(){
+    for (const candidate of [...new Set([rt, refreshToken])]) {
+      const r = await fetch('https://accounts.spotify.com/api/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Authorization: 'Basic ' + btoa(cid + ':' + secret) },
+        body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: candidate })
+      });
+      if (!r.ok) continue;
+      const d = await r.json();
+      token = d.access_token; expires = Date.now() + (d.expires_in - 60) * 1000;
+      if (d.refresh_token) { rt = d.refresh_token; try { localStorage.setItem(storeKey, rt); } catch {} }
+      return;
+    }
+    throw new Error('could not refresh Spotify login - run setup again');
+  }
+
+  return async function(){
+    if (!token || Date.now() > expires) await refresh();
+    let r = await fetch('https://api.spotify.com/v1/me/player/currently-playing?additional_types=track,episode', { headers: { Authorization: 'Bearer ' + token } });
+    if (r.status === 401) { await refresh(); r = await fetch('https://api.spotify.com/v1/me/player/currently-playing?additional_types=track,episode', { headers: { Authorization: 'Bearer ' + token } }); }
+    if (r.status === 204 || r.status === 202) return null;
+    if (!r.ok) throw new Error('spotify HTTP ' + r.status);
+    const d = await r.json();
+    const it = d.item;
+    if (!it) return null;
+    if (!d.is_playing && d.progress_ms === 0) return null;
+    const imgs = (it.album && it.album.images) || (it.images) || [];
+    return {
+      id: it.id || it.uri,
+      title: it.name,
+      artist: it.artists ? it.artists.map(a => a.name).join(', ') : (it.show ? it.show.name : ''),
+      art: (imgs[1] || imgs[0] || {}).url,
+      progress: d.progress_ms || 0,
+      duration: it.duration_ms || 0,
+      playing: !!d.is_playing
+    };
+  };
+}
+
+/* ---------- demo song (for testing the look) ---------- */
+function demoSource(){
+  const songs = [
+    { id:'a', title:'Cherry Blossom Drift (Lofi Remix)', artist:'Petal Waves', duration:183000 },
+    { id:'b', title:'Mist', artist:'Sakura Lane, Night Bloom', duration:142000 }
+  ];
+  const t0 = Date.now();
+  return async () => {
+    const t = (Date.now() - t0) % 40000, s = songs[t < 20000 ? 0 : 1];
+    return { ...s, art:'', progress: 61000 + (t % 20000), playing: true };
+  };
+}
+
+/* ===================================================== */
+/* ====================== SETUP ======================== */
+/* ===================================================== */
+function setupPage(){
+  document.body.classList.add('setup-mode');
+  const box = $('setupBody');
+  const saved = JSON.parse(localStorage.getItem('sp_setup') || '{}');
+
+  box.innerHTML = `
+    <p>Do this once on your PC in a normal browser. At the end you get a link to paste into TikTok LIVE Studio.</p>
+    <ol>
+      <li>Go to <a href="https://developer.spotify.com/dashboard" target="_blank">developer.spotify.com/dashboard</a> and log in with your Spotify.</li>
+      <li>Click <b>Create app</b>. Name: <code>Stream overlay</code>, description: <code>now playing</code>.</li>
+      <li>In <b>Redirect URIs</b> paste this exactly and click <b>Add</b>:<span class="copybox">${REDIRECT}</span></li>
+      <li>Tick <b>Web API</b>, accept the terms, click <b>Save</b>.</li>
+      <li>Open your new app → <b>Settings</b>. Copy the <b>Client ID</b> and click <b>View client secret</b> to copy that too. Paste both here:</li>
+    </ol>
+    <label>Client ID</label><input id="cid" value="${saved.cid || ''}" autocomplete="off">
+    <label>Client secret</label><input id="cs" value="${saved.cs || ''}" autocomplete="off" type="password">
+    <button id="go">Connect Spotify</button>
+    <p class="muted">Your ID and secret only go into your own overlay link and to Spotify. Don't share the finished link with anyone.</p>
+    <p class="err" id="err"></p>`;
+
+  $('go').onclick = () => {
+    const cid = $('cid').value.trim(), cs = $('cs').value.trim();
+    if (!cid || !cs) { $('err').textContent = 'Paste both the Client ID and the Client secret first.'; return; }
+    const state = Math.random().toString(36).slice(2);
+    localStorage.setItem('sp_setup', JSON.stringify({ cid, cs, state }));
+    location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
+      client_id: cid, response_type: 'code', redirect_uri: REDIRECT, scope: SCOPES, state, show_dialog: 'true'
+    });
+  };
+}
+
+async function finishSetup(){
+  document.body.classList.add('setup-mode');
+  const box = $('setupBody');
+  const saved = JSON.parse(localStorage.getItem('sp_setup') || '{}');
+  if (params.get('error')) { box.innerHTML = `<p class="err">Spotify said: ${params.get('error')}. <a href="${REDIRECT}">Try again</a></p>`; return; }
+  if (!saved.cid || params.get('state') !== saved.state) { box.innerHTML = `<p class="err">Something got mixed up. <a href="${REDIRECT}">Start the setup again</a></p>`; return; }
+  box.innerHTML = '<p>Connecting…</p>';
+  try {
+    const r = await fetch('https://accounts.spotify.com/api/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Authorization: 'Basic ' + btoa(saved.cid + ':' + saved.cs) },
+      body: new URLSearchParams({ grant_type: 'authorization_code', code: params.get('code'), redirect_uri: REDIRECT })
+    });
+    const d = await r.json();
+    if (!r.ok || !d.refresh_token) throw new Error(d.error_description || d.error || ('HTTP ' + r.status));
+    const link = REDIRECT + '?' + new URLSearchParams({ cid: saved.cid, cs: saved.cs, rt: d.refresh_token });
+    history.replaceState(null, '', REDIRECT);
+    box.innerHTML = `
+      <p>✅ Connected! Paste this link into TikTok LIVE Studio as a <b>Link</b> source (size <b>420 × 110</b>):</p>
+      <span class="copybox" id="link">${link}</span>
+      <button id="copy">Copy link</button>
+      <p class="muted">Keep this link private, it's your login for the overlay. Play a song on Spotify and open the link in a new tab to test it.</p>`;
+    $('copy').onclick = () => { navigator.clipboard.writeText(link); $('copy').textContent = 'Copied!'; };
+  } catch (e) {
+    box.innerHTML = `<p class="err">Couldn't connect: ${e.message}</p>
+      <p>Check the Client secret and that the Redirect URI in Spotify is exactly <span class="copybox">${REDIRECT}</span></p>
+      <p><a href="${REDIRECT}">Start the setup again</a></p>`;
+  }
+}
+
+/* ---------- pick mode ---------- */
+if (params.has('demo')) startOverlay(demoSource());
+else if (params.has('rt') && params.has('cid') && params.has('cs')) startOverlay(spotifySource(params.get('cid'), params.get('cs'), params.get('rt')));
+else if (params.has('code') || params.has('error')) finishSetup();
+else setupPage();
+</script>
+</body>
+</html>
