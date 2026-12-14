@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Follower Goal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  /*
+    Follower goal overlay for TikTok LIVE Studio / OBS.
+    The goal goes up by 200 every time you reach it (1068 -> goal 1200, 1200 -> goal 1400).
+    URL options:
+      ?step=200        how much the goal grows each time
+      &scale=1.5       bigger / smaller
+      &preview         purple background for testing (leave off on stream)
+      &followers=1068  force a number (testing)
+  */
+  /* soft misty cherry blossom colors */
+  :root{
+    --blossom-light:#fbe3ea;
+    --blossom:#f0b9c8;
+    --blossom-deep:#dc8fa5;
+    --shadow:rgba(40,25,35,.75);
+  }
+  html,body{margin:0;padding:0;background:transparent;overflow:hidden}
+  body.preview{background:linear-gradient(180deg,#e9e7e6,#d6d1d1 60%,#bfb7b9);min-height:100vh}
+
+  .wrap{transform-origin:top left;padding:6px}
+  .goal{position:relative;width:390px;height:118px;font-family:'Fredoka','Nunito',system-ui,sans-serif;color:#fff}
+
+  .top{
+    position:absolute;left:14px;right:22px;top:6px;
+    display:flex;align-items:center;gap:7px;
+    font-size:22px;font-weight:600;letter-spacing:.3px;
+    text-shadow:0 1px 2px var(--shadow),0 0 6px rgba(40,25,35,.45);
+  }
+  .top .nums{margin-left:auto;font-weight:700;display:inline-block;transition:transform .25s}
+  .top .nums.bump{transform:scale(1.15)}
+  .spark{display:inline-block;color:#fff;animation:twinkle 2.2s ease-in-out infinite}
+  .spark.big{font-size:19px}
+  .spark.small{font-size:12px;animation-delay:.7s}
+
+  .track{
+    position:absolute;left:10px;right:22px;top:46px;height:28px;border-radius:999px;
+    background:rgba(60,45,52,.35);
+    backdrop-filter:blur(3px);
+    box-shadow:0 0 0 1.5px rgba(255,255,255,.75),0 2px 8px rgba(40,25,35,.35),inset 0 2px 4px rgba(30,20,25,.3);
+  }
+  .fill{
+    position:absolute;left:4px;top:4px;bottom:4px;width:0;border-radius:999px;
+    background:linear-gradient(180deg,var(--blossom-light) 0%,var(--blossom) 55%,var(--blossom-deep) 100%);
+    box-shadow:0 0 8px rgba(240,185,200,.6);
+    transition:width 1.3s cubic-bezier(.22,1,.36,1);
+  }
+  .fill.instant{transition:none}
+  .fill::after{content:'';position:absolute;left:8px;right:10px;top:3px;height:5px;border-radius:999px;background:rgba(255,255,255,.5)}
+  .pct{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:15px;font-weight:700;color:#fff;z-index:2;pointer-events:none;
+    text-shadow:0 1px 2px var(--shadow),0 0 5px rgba(40,25,35,.5);
+  }
+  .flower{
+    position:absolute;right:0;top:50%;width:44px;height:44px;transform:translate(50%,-50%);
+    filter:drop-shadow(0 1px 2px rgba(40,25,35,.6)) drop-shadow(0 0 8px rgba(250,215,225,.8));z-index:3;
+  }
+  .flower svg{width:100%;height:100%;animation:spin 12s linear infinite}
+  .flower.pop svg{animation:spin 12s linear infinite,pop .6s ease}
+
+  .hang{position:absolute;top:74px;transform-origin:top center;animation:swing 3.4s ease-in-out infinite}
+  .hang .line{width:0;margin:0 auto;border-left:1.5px dashed rgba(255,255,255,.8);filter:drop-shadow(0 1px 1px rgba(40,25,35,.6))}
+  .hang .star{display:block;text-align:center;line-height:1;margin-top:-2px;color:var(--blossom);text-shadow:0 1px 2px var(--shadow),0 0 6px rgba(250,215,225,.8)}
+  .hang.a{left:30px}.hang.a .line{height:24px}.hang.a .star{font-size:16px}
+  .hang.b{left:46px;animation-delay:-1.2s}.hang.b .line{height:12px}.hang.b .star{font-size:13px}
+
+  .petal{
+    position:absolute;width:8px;height:6px;border-radius:70% 0 70% 0;
+    background:linear-gradient(135deg,#fde8ee,#eeb2c3);box-shadow:0 1px 2px rgba(40,25,35,.35);
+    pointer-events:none;z-index:4;animation:fall var(--dur) linear forwards;
+  }
+  .twinkle-dot{position:absolute;color:#fff;pointer-events:none;text-shadow:0 0 2px rgba(40,25,35,.6),0 0 6px #fff;animation:blink 1.4s ease-in-out forwards}
+  .goal.celebrate .track{animation:doneGlow .8s ease-in-out 3}
+
+  @keyframes twinkle{0%,100%{opacity:1;transform:scale(1) rotate(0)}50%{opacity:.45;transform:scale(.75) rotate(20deg)}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes pop{0%{scale:1}40%{scale:1.35}100%{scale:1}}
+  @keyframes swing{0%,100%{transform:rotate(6deg)}50%{transform:rotate(-6deg)}}
+  @keyframes fall{0%{opacity:0;transform:translate(0,0) rotate(0)}10%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--rot))}}
+  @keyframes blink{0%{opacity:0;transform:scale(.3)}50%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.3)}}
+  @keyframes doneGlow{0%,100%{box-shadow:0 0 0 1.5px rgba(255,255,255,.75),0 2px 8px rgba(40,25,35,.35)}50%{box-shadow:0 0 0 2px #fff,0 0 26px rgba(250,200,215,1)}}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <div class="goal" id="goal">
+    <div class="top">
+      <span class="spark big">✦</span><span class="spark small">✧</span>
+      <span>Follower goal</span>
+      <span class="nums" id="nums">–/–</span>
+    </div>
+
+    <div class="track" id="track">
+      <div class="fill" id="fill">
+        <div class="flower" id="flower">
+          <svg viewBox="-25 -25 50 50">
+            <defs>
+              <radialGradient id="pg" cx="0" cy="-6" r="20" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stop-color="#e58fa8"/><stop offset=".55" stop-color="#f4c3d0"/><stop offset="1" stop-color="#fdeef2"/>
+              </radialGradient>
+            </defs>
+            <g id="petals"><path d="M0 -1 C-10 -6 -11 -17 -5 -22 L0 -18.5 L5 -22 C11 -17 10 -6 0 -1Z" fill="url(#pg)" stroke="#d27f97" stroke-width=".8"/></g>
+            <use href="#petals" transform="rotate(72)"/><use href="#petals" transform="rotate(144)"/>
+            <use href="#petals" transform="rotate(216)"/><use href="#petals" transform="rotate(288)"/>
+            <circle r="4.5" fill="#c9627f"/>
+            <g fill="#ffe36e"><circle cx="0" cy="-6.5" r="1.2"/><circle cx="6.2" cy="-2" r="1.2"/><circle cx="3.8" cy="5.3" r="1.2"/><circle cx="-3.8" cy="5.3" r="1.2"/><circle cx="-6.2" cy="-2" r="1.2"/></g>
+          </svg>
+        </div>
+      </div>
+      <div class="pct" id="pct">0%</div>
+    </div>
+
+    <div class="hang a"><div class="line"></div><span class="star">★</span></div>
+    <div class="hang b"><div class="line"></div><span class="star">★</span></div>
+  </div>
+</div>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const STEP  = Math.max(1, parseInt(params.get('step') || '200', 10));
+  const scale = parseFloat(params.get('scale') || '1') || 1;
+  if (params.has('preview')) document.body.classList.add('preview');
+  document.getElementById('wrap').style.transform = `scale(${scale})`;
+
+  const $ = id => document.getElementById(id);
+  const goalEl = $('goal'), fill = $('fill'), track = $('track'), flower = $('flower');
+
+  // goal = next multiple of STEP above the count: 1068 -> 1200, 1200 -> 1400
+  const goalFor = n => (Math.floor(n / STEP) + 1) * STEP;
+
+  let current = null, goal = null, shown = 0;
+
+  function setBar(count, g, instant){
+    const pct = Math.min(1, count / g);
+    fill.classList.toggle('instant', !!instant);
+    fill.style.width = (pct * (track.clientWidth - 8)) + 'px';
+    $('pct').textContent = Math.floor(pct * 100) + '%';
+  }
+  function animateNumber(to, g){
+    const from = shown, start = performance.now();
+    (function step(t){
+      const k = Math.min(1, (t - start) / 1200);
+      shown = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+      $('nums').textContent = `${shown}/${g}`;
+      if (k < 1) requestAnimationFrame(step);
+    })(start);
+    $('nums').classList.add('bump'); setTimeout(() => $('nums').classList.remove('bump'), 260);
+    flower.classList.remove('pop'); void flower.offsetWidth; flower.classList.add('pop');
+  }
+
+  function update(count){
+    if (!Number.isFinite(count) || count < 0) return;
+    const newGoal = goalFor(count);
+    if (current === null) {                      // first load
+      current = count; goal = newGoal; shown = Math.max(0, count - 20);
+      setBar(count, goal); animateNumber(count, goal);
+      return;
+    }
+    if (count === current) return;
+    if (newGoal > goal) {                        // goal reached! fill up, celebrate, then next goal
+      const oldGoal = goal;
+      setBar(oldGoal, oldGoal); animateNumber(count, oldGoal);
+      goalEl.classList.add('celebrate'); burst(40);
+      setTimeout(() => {
+        goalEl.classList.remove('celebrate');
+        setBar(0, newGoal, true);
+        requestAnimationFrame(() => requestAnimationFrame(() => setBar(count, newGoal)));
+        animateNumber(count, newGoal);
+      }, 2600);
+    } else {
+      setBar(count, newGoal); animateNumber(count, newGoal);
+      if (count > current) burst(8);
+    }
+    current = count; goal = newGoal;
+  }
+
+  // ---------- petals + sparkles ----------
+  function flowerPos(){
+    const g = goalEl.getBoundingClientRect(), f = flower.getBoundingClientRect();
+    return { x:(f.left + f.width/2 - g.left)/scale, y:(f.top + f.height/2 - g.top)/scale };
+  }
+  function petal(spread = 1){
+    const {x, y} = flowerPos(), p = document.createElement('div'), s = 0.7 + Math.random()*0.7;
+    p.className = 'petal';
+    p.style.left = (x + Math.random()*16 - 8) + 'px'; p.style.top = (y + 4) + 'px';
+    p.style.width = 8*s + 'px'; p.style.height = 6*s + 'px';
+    p.style.setProperty('--dx', ((Math.random()*40 - 20) * spread) + 'px');
+    p.style.setProperty('--dy', (30 + Math.random()*30 * spread) + 'px');
+    p.style.setProperty('--rot', (Math.random()*540 - 270) + 'deg');
+    p.style.setProperty('--dur', (1.8 + Math.random()*1.4) + 's');
+    goalEl.appendChild(p); p.addEventListener('animationend', () => p.remove());
+  }
+  function burst(n){ for (let i = 0; i < n; i++) setTimeout(() => petal(2.2), i * 35); }
+  setInterval(() => petal(1), 520);
+  setInterval(() => {
+    const d = document.createElement('div');
+    d.className = 'twinkle-dot'; d.textContent = Math.random() < .5 ? '✦' : '✧';
+    d.style.left = (20 + Math.random()*340) + 'px'; d.style.top = (34 + Math.random()*50) + 'px';
+    d.style.fontSize = (7 + Math.random()*6) + 'px';
+    goalEl.appendChild(d); d.addEventListener('animationend', () => d.remove());
+  }, 700);
+
+  // ---------- follower count source ----------
+  async function getFollowers(){
+    // followers.json is kept up to date by the GitHub job (.github/workflows/followers.yml)
+    const r = await fetch(`followers.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) return null;
+    const d = await r.json();
+    return typeof d.followers === 'number' ? d.followers : null;
+  }
+
+  async function tick(){
+    try { const n = await getFollowers(); if (n != null) update(n); } catch (e) { /* keep last number on screen */ }
+  }
+
+  document.fonts.ready.then(() => {
+    if (params.has('followers')) { update(parseInt(params.get('followers'), 10)); }
+    else { tick(); setInterval(tick, 30 * 1000); }
+  });
+  // for testing in the browser console: test(1199) then test(1201)
+  window.test = n => update(n);
+</script>
+</body>
+</html>
