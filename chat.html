@@ -34,7 +34,9 @@
 
   html,body{margin:0;padding:0;height:100%;background:transparent;overflow:hidden}
   body.preview{background:#2b2230 linear-gradient(160deg,#4a3442,#1c1720)}
-  .wrap{position:absolute;left:0;bottom:0;transform-origin:bottom left;padding:14px 22px 18px 14px}
+  .wrap{position:absolute;left:0;bottom:0;transform-origin:bottom left;padding:14px 22px 18px 14px;box-sizing:border-box;
+    display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;
+    -webkit-mask-image:linear-gradient(transparent 0,#000 34px);mask-image:linear-gradient(transparent 0,#000 34px)}
   #list{display:flex;flex-direction:column;gap:12px;width:var(--w,340px)}
 
   .msg{position:relative;font-family:'Pixelify Sans',sans-serif;animation:popin .45s steps(5) both}
@@ -143,17 +145,20 @@ function addMessage(m){
   el.innerHTML = `<div class="bubble${m.action ? ' action' : ''}"><div class="head">${head}</div>${renderText(m.text, m.emotes)}<div class="flower">${px(SAKURA, SAKURA_PAL, 3)}</div></div>`;
   list.appendChild(el);
   while (list.children.length > MAX) list.firstElementChild.remove();
-  trimToFit();
+  trimToFit(); setTimeout(trimToFit, 600);
   if (HIDE > 0) setTimeout(() => removeMsg(el), HIDE * 1000);
 }
 // keep the chat inside a fixed height: drop the oldest bubbles once the box is full
 // (height = the OBS source height, or ?height=500)
 const BOX_H = parseInt(params.get('height') || '0', 10);
+const wrapEl = document.getElementById('wrap');
+function sizeBox(){ wrapEl.style.height = ((BOX_H || window.innerHeight) / scale) + 'px'; }
+// top edge stays fixed; the oldest bubble slides out under a soft fade, fully hidden ones are removed
 function trimToFit(){
-  const limit = (BOX_H || window.innerHeight) - 30 * scale;   // room for padding + sakura
-  while (list.children.length > 1 && list.offsetHeight * scale > limit) list.firstElementChild.remove();
+  const top = wrapEl.getBoundingClientRect().top;
+  while (list.children.length > 1 && list.firstElementChild.getBoundingClientRect().bottom < top) list.firstElementChild.remove();
 }
-window.addEventListener('resize', trimToFit);
+sizeBox(); window.addEventListener('resize', () => { sizeBox(); trimToFit(); });
 function removeMsg(el){ if (!el.isConnected) return; el.classList.add('out'); el.addEventListener('animationend', () => el.remove()); }
 
 /* occasional pixel petals drifting down */
