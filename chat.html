@@ -12,7 +12,8 @@
     ?channel=berserkfang1rl   which chat to show
     &theme=auto|morning|day|evening|night
     &hide=30                  hide each message after 30 seconds (0 = never)
-    &max=8                    how many bubbles at once
+    &max=8                    max bubbles at once (default: as many as fit the source height)
+    &height=500               chat height in px (default: the OBS source height)
     &width=340                bubble column width in px
     &scale=1.2                bigger/smaller
     &bots=1                   also show Nightbot/StreamElements etc
@@ -73,7 +74,7 @@
 const params = new URLSearchParams(location.search);
 const CHANNEL = (params.get('channel') || 'berserkfang1rl').toLowerCase().replace(/^#/, '');
 const HIDE = parseFloat(params.get('hide') || '0');
-const MAX = parseInt(params.get('max') || '8', 10);
+const MAX = parseInt(params.get('max') || '50', 10);
 const SHOW_BOTS = params.get('bots') === '1';
 const BOTS = ['nightbot','streamelements','streamlabs','moobot','fossabot','wizebot','soundalerts','sery_bot','kofistreambot'];
 const scale = parseFloat(params.get('scale') || '1') || 1;
@@ -142,8 +143,17 @@ function addMessage(m){
   el.innerHTML = `<div class="bubble${m.action ? ' action' : ''}"><div class="head">${head}</div>${renderText(m.text, m.emotes)}<div class="flower">${px(SAKURA, SAKURA_PAL, 3)}</div></div>`;
   list.appendChild(el);
   while (list.children.length > MAX) list.firstElementChild.remove();
+  trimToFit();
   if (HIDE > 0) setTimeout(() => removeMsg(el), HIDE * 1000);
 }
+// keep the chat inside a fixed height: drop the oldest bubbles once the box is full
+// (height = the OBS source height, or ?height=500)
+const BOX_H = parseInt(params.get('height') || '0', 10);
+function trimToFit(){
+  const limit = (BOX_H || window.innerHeight) - 30 * scale;   // room for padding + sakura
+  while (list.children.length > 1 && list.offsetHeight * scale > limit) list.firstElementChild.remove();
+}
+window.addEventListener('resize', trimToFit);
 function removeMsg(el){ if (!el.isConnected) return; el.classList.add('out'); el.addEventListener('animationend', () => el.remove()); }
 
 /* occasional pixel petals drifting down */
