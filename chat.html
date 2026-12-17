@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sakura Pixel Chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!--
+  Twitch chat box for OBS: cozy pixel bubbles + sakura. Reads chat anonymously (no login needed).
+  Colours follow your PC clock: morning / day / evening / night.
+  URL options:
+    ?channel=berserkfang1rl   which chat to show
+    &theme=auto|morning|day|evening|night
+    &hide=30                  hide each message after 30 seconds (0 = never)
+    &max=8                    how many bubbles at once
+    &width=340                bubble column width in px
+    &scale=1.2                bigger/smaller
+    &bots=1                   also show Nightbot/StreamElements etc
+    &preview                  dark test background     &demo  fake messages
+-->
+<style>
+  :root{
+    --bg:#fde4ea; --line:#c9788f; --text:#6b3b4a; --shadow:rgba(150,70,90,.35); --pill:#f4a6ba; --pilltext:#fff;
+    --n1:#d25b85; --n2:#4f9a7a; --n3:#b06ad0; --n4:#5b86c9; --n5:#d08a3a; --n6:#c95b5b;
+  }
+  body.morning,body.day,body.evening{--n1:#c2436f;--n2:#3a8263;--n3:#9a4fbf;--n4:#4369ad;--n5:#b8711f;--n6:#b84545}
+  body.morning{--bg:#fde4ea;--line:#c9788f;--text:#6b3b4a;--shadow:rgba(150,70,90,.35);--pill:#f08fac}
+  body.day    {--bg:#fff6ec;--line:#c99a7e;--text:#5e4436;--shadow:rgba(140,100,70,.35);--pill:#ee9fb2}
+  body.evening{--bg:#ffdcc6;--line:#c47a5a;--text:#5c3324;--shadow:rgba(150,80,50,.38);--pill:#e98a8a;
+    --n2:#3f8a68;--n4:#4a72b5}
+  body.night  {--bg:#262a3b;--line:#737a9e;--text:#f1e6ee;--shadow:rgba(0,0,0,.5);--pill:#e58fab;
+    --n1:#f39ac0;--n2:#8fd8b4;--n3:#d6a6f0;--n4:#9cc0ff;--n5:#f5c07a;--n6:#ff9a9a}
+
+  html,body{margin:0;padding:0;height:100%;background:transparent;overflow:hidden}
+  body.preview{background:#2b2230 linear-gradient(160deg,#4a3442,#1c1720)}
+  .wrap{position:absolute;left:0;bottom:0;transform-origin:bottom left;padding:14px 22px 18px 14px}
+  #list{display:flex;flex-direction:column;gap:12px;width:var(--w,340px)}
+
+  .msg{position:relative;font-family:'Pixelify Sans',sans-serif;animation:popin .45s steps(5) both}
+  .msg.out{animation:popout .4s steps(4) forwards}
+  .head{display:flex;align-items:center;gap:4px;margin:0 0 3px;font-weight:600;font-size:14px;line-height:1}
+  .head svg{display:block;flex:none}
+  .name{color:var(--nc)}
+  .pill{font-size:10px;font-weight:600;letter-spacing:.5px;padding:2px 5px 1px;color:var(--pilltext);background:var(--pill);
+    box-shadow:0 -1px 0 0 var(--line),0 1px 0 0 var(--line),-1px 0 0 0 var(--line),1px 0 0 0 var(--line);text-transform:lowercase;text-shadow:none}
+  .pill.bits{background:#b46ad6}
+
+  /* pixel bubble: notched corners via box-shadow border */
+  .bubble{position:relative;display:inline-block;max-width:calc(100% - 18px);background:var(--bg);color:var(--text);
+    font-size:15px;font-weight:500;line-height:1.3;padding:6px 10px 7px;word-wrap:break-word;overflow-wrap:anywhere;
+    box-shadow:
+      inset 0 2px 0 0 rgba(255,255,255,.45),
+      0 -2px 0 0 var(--line), 0 2px 0 0 var(--line), -2px 0 0 0 var(--line), 2px 0 0 0 var(--line),
+      0 6px 0 0 var(--shadow), 2px 4px 0 0 var(--shadow), -2px 4px 0 0 var(--shadow)}
+  .bubble .emote{height:24px;vertical-align:middle;margin:-4px 1px;image-rendering:auto}
+  .bubble.action{font-style:italic}
+  .flower{position:absolute;right:-12px;bottom:-12px;line-height:0;animation:bob 2.4s steps(2) infinite}
+  .msg:nth-child(odd) .flower{animation-delay:-1.2s}
+  .cat{position:absolute;right:-4px;top:-21px;line-height:0}
+
+  .petal{position:fixed;top:-10px;line-height:0;pointer-events:none;animation:fall linear forwards;opacity:.9}
+
+  @keyframes popin{0%{opacity:0;transform:translateY(14px) scale(.9)}60%{opacity:1;transform:translateY(-3px) scale(1.02)}100%{opacity:1;transform:none}}
+  @keyframes popout{to{opacity:0;transform:translateX(-30px)}}
+  @keyframes bob{50%{transform:translateY(-2px)}}
+  @keyframes fall{to{transform:translate(var(--dx),110vh) rotate(var(--r))}}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap"><div id="list"></div></div>
+
+<script>
+const params = new URLSearchParams(location.search);
+const CHANNEL = (params.get('channel') || 'berserkfang1rl').toLowerCase().replace(/^#/, '');
+const HIDE = parseFloat(params.get('hide') || '0');
+const MAX = parseInt(params.get('max') || '8', 10);
+const SHOW_BOTS = params.get('bots') === '1';
+const BOTS = ['nightbot','streamelements','streamlabs','moobot','fossabot','wizebot','soundalerts','sery_bot','kofistreambot'];
+const scale = parseFloat(params.get('scale') || '1') || 1;
+if (params.has('preview')) document.body.classList.add('preview');
+document.getElementById('wrap').style.transform = `scale(${scale})`;
+document.getElementById('list').style.setProperty('--w', (parseInt(params.get('width') || '340', 10)) + 'px');
+const list = document.getElementById('list');
+
+/* ---------- time-of-day theme ---------- */
+function themeNow(){
+  const t = params.get('theme');
+  if (t && t !== 'auto') return t;
+  const h = new Date().getHours();
+  return h >= 5 && h < 11 ? 'morning' : h >= 11 && h < 17 ? 'day' : h >= 17 && h < 21 ? 'evening' : 'night';
+}
+function applyTheme(){ document.body.classList.remove('morning','day','evening','night'); document.body.classList.add(themeNow()); }
+applyTheme(); setInterval(applyTheme, 60000);
+
+/* ---------- pixel sprites ---------- */
+function px(rows, pal, cell){
+  const h = rows.length, w = rows[0].length; let r = '';
+  rows.forEach((row, y) => [...row].forEach((c, x) => { if (pal[c]) r += `<rect x="${x*cell}" y="${y*cell}" width="${cell}" height="${cell}" fill="${pal[c]}"/>`; }));
+  return `<svg width="${w*cell}" height="${h*cell}" viewBox="0 0 ${w*cell} ${h*cell}" shape-rendering="crispEdges">${r}</svg>`;
+}
+const SAKURA = ["...o...","..oPo..","ooPPPoo","oPPyPPo",".oPPPo.",".oo.oo."];
+const SAKURA_PAL = { o:'#c9587d', P:'#ffc3d4', y:'#ffd76a' };
+const ICONS = {
+  broadcaster: [".y.y.y.","yyyyyyy","yWyWyWy","yyyyyyy"],                        // crown
+  mod:         ["oo...oo","oSSoSSo","oSSSSSo",".oSSSo.","..oSo..","...o..."],    // shield
+  vip:         ["...o...","..oVo..",".oVVVo.","oVVVVVo",".oVVVo.","..oVo..","...o..."], // gem
+  sub:         [".o...o.","oHo.oHo","oHHoHHo","oHHHHHo",".oHHHo.","..oHo..","...o..."], // heart
+};
+const ICON_PAL = { y:'#e6a93a', W:'#fff3c4', o:'#6b3b4a', S:'#7fd0a6', V:'#f39ac0', H:'#ff8fa8' };
+const PETAL = [".pp","pPp","pp."];
+
+/* ---------- render ---------- */
+const NAME_VARS = ['--n1','--n2','--n3','--n4','--n5','--n6'];
+const hash = s => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' })[c]);
+
+function renderText(text, emotes){
+  // emotes: "id:0-4,6-10/id2:12-15"
+  const marks = [];
+  if (emotes) emotes.split('/').forEach(e => { const [id, pos] = e.split(':'); pos && pos.split(',').forEach(p => { const [a, b] = p.split('-').map(Number); marks.push({ a, b, id }); }); });
+  marks.sort((x, y) => x.a - y.a);
+  const chars = [...text]; let out = '', i = 0;
+  for (const m of marks) {
+    out += esc(chars.slice(i, m.a).join(''));
+    out += `<img class="emote" src="https://static-cdn.jtvnw.net/emoticons/v2/${m.id}/default/dark/2.0" alt="">`;
+    i = m.b + 1;
+  }
+  return out + esc(chars.slice(i).join(''));
+}
+
+function addMessage(m){
+  const el = document.createElement('div'); el.className = 'msg'; el.dataset.id = m.id || '';
+  el.dataset.user = m.login || '';
+  const roles = m.roles || [];
+  const icon = ['broadcaster','mod','vip','sub'].find(r => roles.includes(r));
+  let head = icon ? px(ICONS[icon], ICON_PAL, 2) : '';
+  head += `<span class="name" style="--nc:var(${NAME_VARS[hash(m.login || m.name) % 6]})">${esc(m.name)}</span>`;
+  head += px(SAKURA, SAKURA_PAL, 2);
+  const pillRole = roles.includes('broadcaster') ? 'streamer' : roles.includes('mod') ? 'mod' : roles.includes('vip') ? 'vip' : roles.includes('sub') ? 'sub' : m.first ? 'new' : null;
+  if (pillRole) head += `<span class="pill">${pillRole}</span>`;
+  if (m.bits) head += `<span class="pill bits">${m.bits} bits</span>`;
+  el.innerHTML = `<div class="bubble${m.action ? ' action' : ''}"><div class="head">${head}</div>${renderText(m.text, m.emotes)}<div class="flower">${px(SAKURA, SAKURA_PAL, 3)}</div></div>`;
+  list.appendChild(el);
+  while (list.children.length > MAX) list.firstElementChild.remove();
+  if (HIDE > 0) setTimeout(() => removeMsg(el), HIDE * 1000);
+}
+function removeMsg(el){ if (!el.isConnected) return; el.classList.add('out'); el.addEventListener('animationend', () => el.remove()); }
+
+/* occasional pixel petals drifting down */
+setInterval(() => {
+  if (!list.children.length) return;
+  const p = document.createElement('div'); p.className = 'petal';
+  p.innerHTML = px(PETAL, { p:'#e88aa8', P:'#ffd0dc' }, 2 + Math.round(Math.random()));
+  p.style.left = (Math.random() * 90) + '%';
+  p.style.setProperty('--dx', (40 + Math.random() * 60) + 'px'); p.style.setProperty('--r', (180 + Math.random() * 360) + 'deg');
+  p.style.animationDuration = (7 + Math.random() * 5) + 's';
+  document.body.appendChild(p); p.addEventListener('animationend', () => p.remove());
+}, 2600);
+
+/* ---------- Twitch chat (anonymous, read-only) ---------- */
+function parseTags(raw){ const t = {}; raw.split(';').forEach(kv => { const i = kv.indexOf('='); t[kv.slice(0, i)] = kv.slice(i + 1).replace(/\\s/g, ' ').replace(/\\:/g, ';').replace(/\\\\/g, '\\'); }); return t; }
+
+function connect(){
+  const ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+  ws.onopen = () => {
+    ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands');
+    ws.send('PASS SCHMOOPIIE');
+    ws.send('NICK justinfan' + Math.floor(10000 + Math.random() * 80000));
+    ws.send('JOIN #' + CHANNEL);
+  };
+  ws.onmessage = ev => ev.data.split('\r\n').forEach(line => {
+    if (!line) return;
+    if (line.startsWith('PING')) { ws.send('PONG :tmi.twitch.tv'); return; }
+    let tags = {}, rest = line;
+    if (rest[0] === '@') { const sp = rest.indexOf(' '); tags = parseTags(rest.slice(1, sp)); rest = rest.slice(sp + 1); }
+    const m = rest.match(/^:(\w+)!\S+ PRIVMSG #\S+ :(.*)$/);
+    if (m) {
+      const login = m[1]; let text = m[2], action = false;
+      if (!SHOW_BOTS && BOTS.includes(login)) return;
+      const am = text.match(/^\u0001ACTION (.*)\u0001$/); if (am) { text = am[1]; action = true; }
+      const badges = tags.badges || '', roles = [];
+      if (/broadcaster\//.test(badges)) roles.push('broadcaster');
+      if (tags.mod === '1' || /moderator\//.test(badges)) roles.push('mod');
+      if (/vip\//.test(badges)) roles.push('vip');
+      if (tags.subscriber === '1' || /(subscriber|founder)\//.test(badges)) roles.push('sub');
+      addMessage({ id: tags.id, login, name: tags['display-name'] || login, text, action, emotes: tags.emotes, roles, bits: tags.bits, first: tags['first-msg'] === '1' });
+      return;
+    }
+    // deleted messages / timeouts / bans -> remove from screen
+    const del = rest.match(/^:\S+ CLEARMSG/);
+    if (del && tags['target-msg-id']) { const el = list.querySelector(`[data-id="${tags['target-msg-id']}"]`); if (el) removeMsg(el); }
+    const clr = rest.match(/^:\S+ CLEARCHAT #\S+(?: :(\w+))?/);
+    if (clr) [...list.children].forEach(el => { if (!clr[1] || el.dataset.user === clr[1]) removeMsg(el); });
+  });
+  ws.onclose = () => setTimeout(connect, 3000);
+}
+
+/* ---------- demo ---------- */
+const DEMO = [
+  { name:'berserkfang1rl', login:'berserkfang1rl', roles:['broadcaster','sub'], text:'welcome in everyone, grab some tea ☕' },
+  { name:'MintyMod', login:'mintymod', roles:['mod'], text:'hi chat, be kind and have fun ♡' },
+  { name:'pixel_pal', login:'pixel_pal', roles:['sub'], bits:100, text:'the cat is napping again lol' },
+  { name:'Night_Owl', login:'night_owl', roles:['vip'], text:'lofi + rain + this stream = perfect focus' },
+  { name:'early_bird', login:'early_bird', roles:[], text:'good morning from Lisbon!' },
+  { name:'first_timer', login:'first_timer', roles:[], first:true, text:'first time here, love the vibe <3 this is a longer message to see how it wraps onto two lines' },
+];
+if (params.has('demo')) {
+  let i = 0;
+  const n = parseInt(params.get('demo') || '0', 10);
+  if (n > 0) DEMO.slice(0, n).forEach(addMessage);          // ?demo=6 shows them all at once (static)
+  else { const next = () => { addMessage({ ...DEMO[i % DEMO.length], id: 'd' + i }); i++; }; next(); setInterval(next, 2200); }
+} else connect();
+</script>
+</body>
+</html>
